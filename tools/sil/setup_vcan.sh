@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the three virtual CAN buses the SIL VCU uses. Needs root.
+# Create the virtual CAN buses the SIL VCU uses. Needs root.
 #
 #   sudo tools/sil/setup_vcan.sh          # create
 #   sudo tools/sil/setup_vcan.sh down     # remove
@@ -8,7 +8,8 @@
 # plus a systemd-networkd netdev, but running this once per boot is fine.
 set -euo pipefail
 
-BUSES=(vcan_acc vcan_inv vcan_daq)
+# vcan_sim: the simulated driver and sensors (vcu-sil --driver)
+BUSES=(vcan_acc vcan_inv vcan_daq vcan_sim)
 
 if [[ "${1:-up}" == "down" ]]; then
   for bus in "${BUSES[@]}"; do

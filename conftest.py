@@ -1,6 +1,6 @@
 """Shared by the end-to-end tests in tools/sil and renode/.
 
-They need the vcan_acc/inv/daq buses, which tools/run_e2e.sh sets up (without
+They need the vcan_acc/inv/daq/sim buses, which tools/run_e2e.sh sets up (without
 root, in a network namespace); without them they're skipped.
 """
 import socket
@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools/ota"))
 
-BUSES = ("vcan_acc", "vcan_inv", "vcan_daq")
+BUSES = ("vcan_acc", "vcan_inv", "vcan_daq", "vcan_sim")
 
 
 def have_vcan() -> bool:

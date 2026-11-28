@@ -12,6 +12,7 @@
 // Other repos take it from the flake instead: nix build .#sil (or
 // .#sil-4wd_dti), bin/vcu-sil, built without PlatformIO (nix/sil.nix).
 #include <sim_car.hpp>
+#include <sim_inputs.hpp>
 
 #include <cerrno>
 #include <csignal>
@@ -59,15 +60,16 @@ public:
 
   // Everything waiting on the interface, into the VCU's RX queue
   void receive_into(sim::Bus &bus) {
-    can_frame f;
-    while (read(fd, &f, sizeof(f)) == sizeof(f)) {
-      can_message m;
-      m.is_extended = f.can_id & CAN_EFF_FLAG;
-      m.id = f.can_id & (m.is_extended ? CAN_EFF_MASK : CAN_SFF_MASK);
-      m.length = f.can_dlc;
-      memcpy(m.buf.byte, f.data, 8);
+    can_message m;
+    while (receive(&m))
       bus.inject(m);
-    }
+  }
+
+  // ...or to the simulated driver and sensors
+  void receive_into(sim::SimInputs &inputs, uint32_t now_ms) {
+    can_message m;
+    while (receive(&m))
+      inputs.on_frame(m, now_ms);
   }
 
   // Everything the VCU sent this loop, out on the interface
@@ -99,6 +101,17 @@ private:
   int fd;
   std::deque<can_message> pending;
 
+  bool receive(can_message *m) {
+    can_frame f;
+    if (read(fd, &f, sizeof(f)) != sizeof(f))
+      return false;
+    m->is_extended = f.can_id & CAN_EFF_FLAG;
+    m->id = f.can_id & (m->is_extended ? CAN_EFF_MASK : CAN_SFF_MASK);
+    m->length = f.can_dlc;
+    memcpy(m->buf.byte, f.data, 8);
+    return true;
+  }
+
   [[noreturn]] void die(const char *what) {
     fprintf(stderr, "%s: %s: %s\n", name.c_str(), what, strerror(errno));
     exit(1);
@@ -124,13 +137,18 @@ const char *state_name(state s) {
 
 void usage(const char *argv0) {
   fprintf(stderr,
-          "usage: %s [--acc IF] [--inv IF] [--daq IF] [--healthy-ts]\n"
-          "          [--version HEX] [--verbose]\n"
+          "usage: %s [--acc IF] [--inv IF] [--daq IF] [--driver IF]\n"
+          "          [--healthy-ts] [--version HEX] [--verbose]\n"
           "\n"
           "  --acc/--inv/--daq  interfaces for the three buses\n"
           "                     (default vcan_acc, vcan_inv, vcan_daq)\n"
+          "  --driver IF        take the pedals, steering and BSPD from\n"
+          "                     sim_inputs.hpp's frames on IF (vcan_sim);\n"
+          "                     without it they sit released\n"
           "  --healthy-ts       pretend to be a happy ACU and inverter, so\n"
-          "                     the VCU energizes (and refuses OTA)\n"
+          "                     the VCU energizes (and refuses OTA). Without\n"
+          "                     it the SIL fakes nothing on CAN: every other\n"
+          "                     board comes from the buses, as on the car\n"
           "  --version HEX      firmware version to report before any update\n"
           "  --verbose          echo the firmware's own log output\n",
           argv0);
@@ -140,6 +158,7 @@ void usage(const char *argv0) {
 
 int main(int argc, char **argv) {
   std::string acc_if = "vcan_acc", inv_if = "vcan_inv", daq_if = "vcan_daq";
+  std::string driver_if;
   bool healthy_ts = false, verbose = false;
   uint32_t version = 0x00000001;
 
@@ -155,6 +174,7 @@ int main(int argc, char **argv) {
     if (a == "--acc") acc_if = next();
     else if (a == "--inv") inv_if = next();
     else if (a == "--daq") daq_if = next();
+    else if (a == "--driver") driver_if = next();
     else if (a == "--healthy-ts") healthy_ts = true;
     else if (a == "--version") version = strtoul(next(), nullptr, 16);
     else if (a == "--verbose") verbose = true;
@@ -169,14 +189,19 @@ int main(int argc, char **argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
 
   SocketCan acc(acc_if), inv(inv_if), daq(daq_if);
+  std::unique_ptr<SocketCan> driver;
+  if (!driver_if.empty())
+    driver = std::make_unique<SocketCan>(driver_if);
+  sim::SimInputs inputs;
 
   const uint32_t start = monotonic_ms();
   auto car = std::make_unique<sim::Car>();
   car->board.install(boot::SLOT_A, std::vector<uint8_t>(1000, 0x5A), version);
   car->board.power_on();
   sim::set_echo_log(verbose);
-  printf("VCU SIL up: acc=%s inv=%s daq=%s, firmware %08x\n", acc_if.c_str(),
-         inv_if.c_str(), daq_if.c_str(), version);
+  printf("VCU SIL up: acc=%s inv=%s daq=%s driver=%s, firmware %08x\n",
+         acc_if.c_str(), inv_if.c_str(), daq_if.c_str(),
+         driver ? driver_if.c_str() : "none", version);
 
   size_t transitions_seen = 0;
   uint32_t last_fake = 0;
@@ -193,6 +218,14 @@ int main(int argc, char **argv) {
     acc.receive_into(car->acc());
     inv.receive_into(car->inv());
     daq.receive_into(car->daq());
+    if (driver) {
+      const bool was_fresh = inputs.fresh(now);
+      driver->receive_into(inputs, now);
+      inputs.apply(*car, now);
+      if (was_fresh != inputs.fresh(now))
+        printf("[%7.3f] driver inputs %s\n", now / 1000.0,
+               inputs.fresh(now) ? "heard" : "lost, pedals released");
+    }
 
     const size_t reboots = car->board.reboots;
     car->tick();

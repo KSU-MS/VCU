@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 have_buses() {
-  for bus in vcan_acc vcan_inv vcan_daq; do
+  for bus in vcan_acc vcan_inv vcan_daq vcan_sim; do
     ip link show "$bus" &>/dev/null || return 1
   done
 }
@@ -39,7 +39,7 @@ if [[ -n "${VCU_E2E_IN_NS:-}" ]]; then
 fi
 
 if ! have_buses; then
-  for bus in vcan_acc vcan_inv vcan_daq; do
+  for bus in vcan_acc vcan_inv vcan_daq vcan_sim; do
     ip link add dev "$bus" type vcan
     ip link set "$bus" txqueuelen 1000
     ip link set up "$bus"

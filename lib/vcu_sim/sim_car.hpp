@@ -73,6 +73,8 @@ struct Car : ResetFirst {
   uint16_t apps2_raw = START_ACCELERATOR_PEDAL_2;
   uint16_t brake_raw = START_BRAKE_PEDAL;
   uint16_t steering_raw = 2048;
+  // The BSPD's sense lines (update_bspd: over 800 counts is high), healthy
+  uint16_t bspd_relay_raw = 0, bspd_brake_raw = 0, bspd_current_raw = 0;
 
   Car() {
     board.install(boot::SLOT_A, std::vector<uint8_t>(1000, 0x5A), 0x11111111);
@@ -98,7 +100,7 @@ struct Car : ResetFirst {
     repeat_status();
     pedals.update_travel(apps1_raw, apps2_raw, brake_raw, sim::now());
     pedals.update_steering(steering_raw);
-    vcu.update_bspd(0, 0, 0);
+    vcu.update_bspd(bspd_relay_raw, bspd_brake_raw, bspd_current_raw);
     vcu.tick(sim::now());
 
     state s = vcu.get_current_state();
