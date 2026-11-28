@@ -98,14 +98,17 @@ with a fake Pi on vcan).
 
 ## Next, on the Pi
 
-A C++ (or Python, to start) controller process that reads the DAQ bus,
+Being built in ksu_daq (branch `cpp-logger`), as `ksu_daq_control`: a
+controller process, separate from the logger, that reads the DAQ bus,
 sends `pi_torque_command`, and runs as a real-time process (item 6 above).
 The VCU end won't need to change for it.
 
 ## Open questions
 
-- Which bus is the Pi on? `ksu_daq/tools/up.sh` sets `can0` to 500 kbps,
-  but the VCU's DAQ bus is 1 Mbps.
+- Decided 2026-11-28: the Pi is on the DAQ bus, at the VCU's 1 Mbps.
+  ksu-ms-dbc's `vehicles.json` (which ksu_nixos sets the car computer's
+  CAN from) had it on the 500 kbps bus; the ksu_daq session is fixing that
+  and building the Pi side, on ksu_daq's `cpp-logger` branch.
 - CAN IDs: `pi_torque_command` (0x010) and `vcu_pi_status` (0x0CD) are on
   ksu-ms-dbc's `vcu-traction-pi` branch, which the firmware pins; they need
   merging.
