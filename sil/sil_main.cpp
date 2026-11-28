@@ -8,6 +8,9 @@
 //   pio run -e sil
 //   .pio/build/sil/program --healthy-ts
 //   candump vcan_daq
+//
+// Other repos take it from the flake instead: nix build .#sil (or
+// .#sil-4wd_dti), bin/vcu-sil, built without PlatformIO (nix/sil.nix).
 #include <sim_car.hpp>
 
 #include <cerrno>

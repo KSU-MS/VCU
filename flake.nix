@@ -49,6 +49,10 @@
           '';
         } // uvEnv);
 
+        # The SIL VCU on SocketCAN, for other repos' tests (nix/sil.nix)
+        packages.sil = pkgs.callPackage ./nix/sil.nix { };
+        packages."sil-4wd_dti" = pkgs.callPackage ./nix/sil.nix { vehicle = "4wd_dti"; };
+
         # The same environment as a container image, for people without Nix.
         # See .devcontainer/. Inside a container the FHS-wrapped platformio
         # would need user namespaces, so this uses the plain platformio-core

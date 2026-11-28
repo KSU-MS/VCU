@@ -88,6 +88,13 @@ jobs:
       - name: End-to-end OTA over vcan
         run: nix develop -c tools/run_e2e.sh tools/sil --junitxml=reports/sil.xml
 
+      # The SIL as other repos get it (flake.nix packages.sil, built without
+      # PlatformIO): the same tests, so it can't drift from the pio build
+      - name: The flake's SIL package
+        run: |
+          nix build .#sil .#sil-4wd_dti
+          VCU_SIL=$PWD/result/bin/vcu-sil nix develop -c tools/run_e2e.sh tools/sil/test_e2e.py --junitxml=reports/sil-flake.xml
+
       - name: Test report
         if: always()
         uses: mikepenz/action-junit-report@v5

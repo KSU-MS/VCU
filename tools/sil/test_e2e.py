@@ -4,9 +4,11 @@ Needs vcan_acc/vcan_inv/vcan_daq to exist and the SIL binary to be built.
 tools/run_e2e.sh sets all that up (without root, in a network namespace);
 these are skipped otherwise.
 """
+import os
 import random
 import subprocess
 import time
+from pathlib import Path
 
 import can
 import pytest
@@ -15,7 +17,8 @@ import flash as ota_flash
 import image as ota_image
 from conftest import ROOT, needs_vcan
 
-SIL = ROOT / ".pio/build/sil/program"
+# VCU_SIL=result/bin/vcu-sil checks the flake's build (nix build .#sil) instead
+SIL = Path(os.environ.get("VCU_SIL", ROOT / ".pio/build/sil/program")).resolve()
 
 pytestmark = [
     needs_vcan,
