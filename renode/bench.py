@@ -8,7 +8,6 @@ from harness import Renode
 
 COMMAND_PERIOD_MS = 5
 MAX_TORQUE_NM = 240
-A10_INPUT = 0x400C4000 + 0x1000 + 4 * 1  # IMXRT_ADC_VCU.cs, A10 is ADC1 channel 1
 # Generous: the emulated VCU's speed relative to the host varies
 WALL_TIMEOUT = 180
 
@@ -29,7 +28,7 @@ class Bench:
         m.run("pause")
         m.run(f"sysbus.lpspi4.ads1018 AIN0 {board.ads1018_counts(self.pins['apps1'])}")
         m.run(f"sysbus.lpspi4.ads1018 AIN1 {board.ads1018_counts(self.pins['apps2'])}")
-        m.run(f"sysbus WriteDoubleWord {A10_INPUT:#x} {board.a10_counts(self.pins['brake'])}")
+        m.run(f"sysbus.lpspi4.ads1018 AIN2 {board.ads1018_counts(self.pins['brake'], board.BSE_MV_PER_COUNT)}")
 
     def apply(self, **pins: board.Input):
         """Change the inputs and carry on"""

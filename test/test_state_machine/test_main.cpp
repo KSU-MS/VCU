@@ -272,7 +272,7 @@ TEST_CASE("[T.4.3.3][EV.10.6.2] a broken brake sensor doesn't count as the brake
   REQUIRE(car.vcu.get_current_state() == TRACTIVE_SYSTEM_ENERGIZED);
   car.set_brake(0.8);
   car.run_for(10);
-  car.brake_raw = 1023; // shorted to GLV
+  car.brake_raw = 2047; // shorted to 5 V or GLV: full scale
   car.dash_rtd_button(true);
   car.run_for(3000);
   CHECK_FALSE(car.ever_reached(TRACTIVE_SYSTEM_ENABLED));

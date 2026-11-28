@@ -16,8 +16,7 @@ uv run trace.py nets.json A10_Buff    # follow a net out to the J1 harness
 | | Schematic | Firmware (`parameters.hpp` / `main.hpp`) |
 |---|---|---|
 | **Pump low-side outputs** | `LOWSide1` = Teensy **6** -> Q16 -> J1.13, `LOWSide2` = **7** -> Q15 -> J1.25. Pin 5 is unconnected | `LOWSIDE1 5`, `LOWSIDE2 6`: one pump output does nothing, the other drives the wrong one. Rev4 leftover? |
-| **Brake sensor** | J1.21 `BSE` -> filter -> ADS1018 **AIN2** (never read). J1.10 is a generic input -> Teensy **A10** | `adc bse(avr, A10)`: reads J1.10. Fine if the transducer is wired to J1.10, otherwise brake reads nothing |
-| **BSE short-to-supply fault** | A10 front end: 4K7 + 2K0 series, 12K0 to GND (gain 0.642), BAV199 clamp. 5 V reads ~995 counts, a GLV short clamps at ~1023 | Was `MAX_BRAKE_PEDAL 1025`, which can never be reached, so T.4.3.4 short-high never tripped. Now 960, between full press (922) and ~995: check full press on the car stays under it |
+| **Brake sensor** | J1.21 `BSE` -> R56 4K7, R59 100K to GND, BAV199 clamp, buffered low-pass -> ADS1018 **AIN2**: the APPS' front end. J1.10 is a generic input -> Teensy **A10** | Decided 2026-11-28 (for now): the BSE, a rotary pot like the APPS, is on J1.21, read on AIN2 at +-4.096 V (2 mV a count). It was `adc bse(avr, A10)`, J1.10. **Not calibrated**: `parameters.hpp` has APPS1's voltages until it's measured on the car. Check on the car that it really is J1.21 |
 | **APPS names** | ADS AIN0 = `APPS_2` (J1.11), AIN1 = `APPS_1` (J1.12) | Channel 0 called APPS1, 1 called APPS2. Calibration was tuned on the car so it works; just swapped names |
 
 ## Pin map (Teensy U14)
@@ -34,7 +33,7 @@ uv run trace.py nets.json A10_Buff    # follow a net out to the J1 harness
 | 16 | A2 | 6K8/12K0 <- BSPD `FAULT_HIGH` | `BSPD_SENSE A2` ✓ |
 | 20 | A6 | 6K8/12K0 <- BSPD `Hall_OK_HIGH` | `BSPD_HALL_SENSE A6` ✓ |
 | 21 | A7 | 6K8/12K0 <- BSPD `BSE_OK_HIGH` | `BSPD_BSE_SENSE A7` ✓ |
-| 24 | A10 | divider + buffer <- J1.10 | brake, see above |
+| 24 | A10 | divider + buffer <- J1.10 | not read (was the brake, see above) |
 | 25, 38-41 | A11, A14-A17 | divider + buffer <- J1.9, 23, 22, 31, 30 | not read (old `VCU_REV4` sense pins don't match) |
 | 36 / 37 | CS2 / CS3 | open-drain outputs -> J1.8 / J1.29 | not used |
 

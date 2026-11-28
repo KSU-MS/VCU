@@ -370,13 +370,11 @@ TEST_CASE("the same rule releases an APPS fault: under 5%") {
 //// What a fault looks like at the ADC depends on the board. An unplugged
 //// sensor reads 0 with a pull-down on its input (the rules want one, so an
 //// open circuit can be detected), a short to ground reads 0, a short to the
-//// sensor supply reads full scale (2047 on the ADS1018 for the APPS; ~995
-//// through A10's divider for the brake, ~1023 shorted to GLV).
+//// sensor supply or to GLV reads full scale (2047: the APPS and the BSE
+//// are all on the ADS1018, behind a clamp).
 
 namespace {
 constexpr uint16_t ADS_FULL_SCALE = 2047;
-const uint16_t BRAKE_SHORTED_TO_5V = uint16_t(5.0 * 12.0 / 18.7 / 3.3 * 1023);
-constexpr uint16_t BRAKE_SHORTED_TO_GLV = 1023;
 
 struct Fault {
   const char *name;
@@ -492,8 +490,7 @@ TEST_CASE("[T.4.3.3][T.4.3.4] every way the brake sensor can fail is a fault, an
   const Fault faults[] = {
       {"unplugged (pulled down)", 0},
       {"shorted to ground", 0},
-      {"shorted to 5 V", BRAKE_SHORTED_TO_5V},
-      {"shorted to GLV (clamped)", BRAKE_SHORTED_TO_GLV},
+      {"shorted to 5 V or GLV", ADS_FULL_SCALE},
       {"one count under the range", MIN_BRAKE_PEDAL - 1},
       {"one count over the range", MAX_BRAKE_PEDAL + 1},
   };

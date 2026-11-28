@@ -38,7 +38,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         // Defaults: pedals released, steering centred (VCU parameters.hpp)
         public int AIN0 { get; set; } = 670;  // APPS (firmware "APPS1")
         public int AIN1 { get; set; } = 450;  // APPS (firmware "APPS2")
-        public int AIN2 { get; set; } = 0;    // BSE (not read by firmware)
+        public int AIN2 { get; set; } = 335;  // BSE, at 2 mV a count
         public int AIN3 { get; set; } = 1024; // steering
 
         // Frames that came too soon: the read was stale, or the start ignored

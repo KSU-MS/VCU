@@ -77,10 +77,12 @@ reads no brake, so it can't help enter Ready to Drive. **met**
 ### T.4.3.4 — Open or short circuit gives an out-of-range signal
 p.67. Same as T.4.2.10, for the BSE.
 
-VCU: `MIN_BRAKE_PEDAL` / `MAX_BRAKE_PEDAL` (960: below the ~995 a short to
-5 V reads through A10's divider). An open J1.10 reads 0 through the
-divider's 12K to ground. **met**, **assumption** (full brake press reads
-under 960 on the car)
+VCU: `MIN_BRAKE_PEDAL` / `MAX_BRAKE_PEDAL`. The BSE is on J1.21, the
+ADS1018's AIN2, behind the APPS' front end: open or shorted to ground
+reads 0 (the 100K pull-down), shorted to 5 V or GLV reads full scale
+(2047), and both are outside the range. **met**, **assumption** (the BSE is
+wired to J1.21; its calibration is APPS1's voltages until it's measured on
+the car)
 
 ## Brake / throttle plausibility
 

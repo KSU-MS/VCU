@@ -10,8 +10,8 @@
 // otherwise: the loop never waits on the ADC. The old driver waited 500 us
 // for every channel, ~2 ms of every loop.
 //
-// Every channel gets a fresh value every count * CONVERSION_US, 1.2 ms for
-// the VCU's three.
+// Every channel gets a fresh value every count * CONVERSION_US, 1.6 ms for
+// the VCU's four.
 //
 // Hardware-free: the SPI frame is a function given to it, and the time a
 // count of ticks_per_us a microsecond, so the native tests drive it with a
@@ -30,12 +30,15 @@ public:
   static constexpr uint8_t CHANNELS = 4;
 
   // Config words, single-ended AINn, single-shot, 3300 SPS, pull-up off.
-  // The old driver's (adc_new.hpp's ads_helper): APPS on AIN0/1 at
-  // +-2.048 V (1 mV a count, parameters.hpp's calibration), AIN2/3 at
-  // +-6.144 V.
+  // The full-scale range (PGA) per channel, as parameters.hpp's calibration
+  // expects:
+  // - AIN0/1, the APPS: +-2.048 V, 1 mV a count (the old driver's);
+  // - AIN2, the BSE: +-4.096 V, 2 mV a count, so a pot swinging up to 4 V
+  //   fits and a short to 5 V still reads full scale;
+  // - AIN3, steering: +-6.144 V, 3 mV a count (the old driver's).
   // Bit 15 (SS) starts the conversion
   static constexpr uint16_t START = 0x8000;
-  static constexpr uint16_t CONFIG[CHANNELS] = {0x45E2, 0x55E2, 0x61E2,
+  static constexpr uint16_t CONFIG[CHANNELS] = {0x45E2, 0x55E2, 0x63E2,
                                                 0x71E2};
 
   // `channels`: the AINn to read, in order. At most CHANNELS of them

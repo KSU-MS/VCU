@@ -53,7 +53,7 @@ ksu-ms-dbc's DBC) takes it to Ready to Drive, then the tests set what's at
 the J1 connector, a pedal position or a wiring fault (unplugged, shorted to
 ground, 5 V or GLV), and check the torque commands the firmware sends.
 `board.py` turns that into ADC counts through the board's front end, from
-the schematic: the 100K pull-downs, A10's divider, the ADC ranges. So it
+the schematic: the 100K pull-downs, the ADS1018's ranges. So it
 checks the real drivers and loop, not just the pedal logic.
 
 The tests cite the rules they check (`docs/requirements.md`), and are timed
@@ -81,7 +81,8 @@ About 5 minutes, nearly all of it the two transfers (see Speed).
 On the way it runs the bootloader (bare metal, from the boot ROM's state),
 then boots through the Teensy core's `ResetHandler` from a slot, the
 firmware's constructors and `setup()`, runs `loop()` with pedals from the
-ADS1018 model and brake/BSPD from the ADC model, and talks CAN to the host.
+ADS1018 model (APPS, brake, steering) and the BSPD from the ADC model, and
+talks CAN to the host.
 
 It found a real-hardware bug the SIL missed: a 1 KB ISO-TP burst overran
 FlexCAN_T4's 4 standard-ID receive mailboxes (commit 9081b11), which led to
@@ -131,7 +132,7 @@ Inputs can be changed from the monitor while it runs:
 
 ```
 sysbus.lpspi4.ads1018 AIN0 900          # throttle (firmware "APPS1")
-sysbus WriteDoubleWord 0x400C5004 900   # brake on A10 (ADC1 channel 1)
+sysbus.lpspi4.ads1018 AIN2 450          # brake, 2 mV a count
 ```
 
 ## Renode bugs found (worth reporting upstream)

@@ -52,7 +52,7 @@ struct FakeAds1018 {
 FakeAds1018 chip;
 uint16_t fake_frame(uint16_t config) { return chip.frame(config); }
 
-const uint8_t VCU_CHANNELS[] = {0, 1, 3}; // both APPS, steering
+const uint8_t VCU_CHANNELS[] = {0, 1, 2, 3}; // both APPS, the BSE, steering
 
 // The loop: poll every `step_us` for `for_us` (the driver in microseconds)
 void run(Ads1018 &ads, uint32_t for_us, uint32_t step_us = 7) {
@@ -78,12 +78,12 @@ Ads1018 started() {
 TEST_CASE("every channel reads its own input, in counts") {
   Ads1018 ads = started();
   CHECK_FALSE(ads.ready());
-  run(ads, 3 * Ads1018::CONVERSION_US + 50);
+  run(ads, 4 * Ads1018::CONVERSION_US + 50);
   REQUIRE(ads.ready());
   CHECK(ads.value(0) == 670);
   CHECK(ads.value(1) == 450);
   CHECK(ads.value(3) == 1024);
-  CHECK(ads.value(2) == 0); // not one of the VCU's channels
+  CHECK(ads.value(2) == 999);
 }
 
 TEST_CASE("it never reads a conversion before it's done, or restarts one") {
@@ -104,32 +104,44 @@ TEST_CASE("the loop doesn't wait: poll returns at once until a result's due") {
 
 // A change lands at most one conversion late: the one in flight has the
 // old value
-TEST_CASE("each channel follows its input within 4 conversions, 1.6 ms") {
+TEST_CASE("each channel follows its input within 5 conversions, 2 ms") {
   Ads1018 ads = started();
-  run(ads, 3 * Ads1018::CONVERSION_US + 50);
+  run(ads, 4 * Ads1018::CONVERSION_US + 50);
   chip.ain[0] = 900;
   chip.ain[1] = 600;
+  chip.ain[2] = 400;
   chip.ain[3] = 1500;
-  run(ads, 4 * Ads1018::CONVERSION_US + 50);
+  run(ads, 5 * Ads1018::CONVERSION_US + 50);
   CHECK(ads.value(0) == 900);
   CHECK(ads.value(1) == 600);
+  CHECK(ads.value(2) == 400);
   CHECK(ads.value(3) == 1500);
 }
 
-TEST_CASE("the config words are the old driver's, started") {
-  // adc_new.hpp's CONFIG_AIN0..3: single-shot, 3300 SPS; APPS at +-2.048 V
-  // (parameters.hpp's calibration is 1 mV a count), AIN2/3 at +-6.144 V
-  const uint16_t old[] = {0xC5E2, 0xD5E2, 0xE1E2, 0xF1E2};
+TEST_CASE("the config words, started, in the channels' order") {
+  // Single-shot, 3300 SPS. The APPS at +-2.048 V and steering at +-6.144 V
+  // as the old driver had them (adc_new.hpp's CONFIG_AIN0/1/3); the BSE at
+  // +-4.096 V (PGA 001)
+  const uint16_t want[] = {0xC5E2, 0xD5E2, 0xE3E2, 0xF1E2};
   for (int i = 0; i < 4; i++) {
-    CHECK((Ads1018::START | Ads1018::CONFIG[i]) == old[i]);
+    CHECK((Ads1018::START | Ads1018::CONFIG[i]) == want[i]);
   }
   Ads1018 ads = started();
   CHECK(chip.last_config == 0xC5E2); // AIN0 first
+  for (uint32_t i = 1; i <= 4; i++) {
+    ads.poll(i * Ads1018::CONVERSION_US);
+    CHECK(chip.last_config == want[i % 4]);
+  }
+}
+
+TEST_CASE("channels it isn't given are skipped") {
+  chip = FakeAds1018{};
+  const uint8_t apps_only[] = {0, 1};
+  Ads1018 ads(fake_frame, apps_only, sizeof apps_only);
+  ads.start(0);
   ads.poll(Ads1018::CONVERSION_US);
   CHECK(chip.last_config == 0xD5E2);
   ads.poll(2 * Ads1018::CONVERSION_US);
-  CHECK(chip.last_config == 0xF1E2); // AIN3, skipping AIN2
-  ads.poll(3 * Ads1018::CONVERSION_US);
   CHECK(chip.last_config == 0xC5E2);
 }
 
@@ -146,7 +158,7 @@ TEST_CASE("micros() wrapping round doesn't stall it") {
   chip.ain[0] = 700;
   Ads1018 ads(fake_frame, VCU_CHANNELS, sizeof VCU_CHANNELS);
   ads.start(chip.now_us);
-  run(ads, 3 * Ads1018::CONVERSION_US + 50);
+  run(ads, 4 * Ads1018::CONVERSION_US + 50);
   CHECK(ads.ready());
   CHECK(ads.value(0) == 700);
   CHECK(chip.early_reads == 0);

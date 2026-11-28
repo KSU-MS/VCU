@@ -88,14 +88,18 @@
 // Raw counts. MIN/MAX are fault thresholds: a reading outside them means the
 // sensor is open or shorted (T.4.2.10, T.4.3.4), so they sit between the
 // calibrated travel and what a short would read.
-#define MIN_BRAKE_PEDAL 25
-#define START_BRAKE_PEDAL 130
-#define END_BRAKE_PEDAL 922
-// A10's divider reads a short to 5 V as ~995 counts and a short to GLV is
-// clamped at ~1023 (docs/hardware.md), so this has to sit below 995. It was
-// 1025, which a 10-bit ADC can't reach. Check full press on the car stays
-// under it.
-#define MAX_BRAKE_PEDAL 960
+//
+// The BSE: a rotary pot like the APPS, on J1.21 -> ADS1018 AIN2 through the
+// same front end as the APPS (100K pull-down, BAV199 clamp, buffer;
+// docs/hardware.md). AIN2 runs at +-4.096 V, 2 mV a count (ads1018.hpp), so
+// a pot swinging up to 4 V fits and a short to 5 V or GLV reads full scale,
+// 2047. Open or shorted to ground reads 0.
+// NOT CALIBRATED: these are APPS1's voltages (0.67 V released, 1.10 V
+// pressed) until someone measures the brake on the car.
+#define MIN_BRAKE_PEDAL 50    // 0.10 V
+#define START_BRAKE_PEDAL 335 // 0.67 V
+#define END_BRAKE_PEDAL 550   // 1.10 V
+#define MAX_BRAKE_PEDAL 575   // 1.15 V
 
 #define MIN_APPS_PEDAL 100
 

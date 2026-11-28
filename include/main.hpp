@@ -35,7 +35,7 @@ canMan acc_can(TEENSY_CAN1, ACCUMULATOR_CAN_BAUD_RATE);
 canMan inv_can(TEENSY_CAN2, INVERTER_CAN_BAUD_RATE);
 canMan daq_can(TEENSY_CAN3, DAQ_CAN_BAUD_RATE);
 
-// The ADS1018: both APPS and the steering angle (ads1018.hpp)
+// The ADS1018: both APPS, the BSE and the steering angle (ads1018.hpp)
 uint16_t ads1018_frame(uint16_t config) {
   // Mode 1, and at most 4 MHz (datasheet). 1 MHz: a frame is ~16 us
   SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE1));
@@ -46,13 +46,10 @@ uint16_t ads1018_frame(uint16_t config) {
   return data;
 }
 const uint8_t ADS_CHANNELS[] = {ADC_ACCEL_1_CHANNEL, ADC_ACCEL_2_CHANNEL,
-                                ADC_STEERING_CHANNEL};
+                                ADC_BSE_CHANNEL, ADC_STEERING_CHANNEL};
 // Timed on the cycle counter, 600 a microsecond (ads1018.hpp)
 Ads1018 ads(ads1018_frame, ADS_CHANNELS, sizeof ADS_CHANNELS,
             F_CPU / 1000000);
-
-// Front brake pressure
-adc bse(avr, A10);
 
 //
 //// Critical components

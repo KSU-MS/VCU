@@ -9,8 +9,8 @@
 // emulated time.
 //
 // Inputs are 10 bit counts (the Teensy default resolution), settable from
-// the monitor at offset 0x1000 + 4*channel, e.g. press the brake:
-//   sysbus WriteDoubleWord 0x400C4004 900        (A10 is channel 1)
+// the monitor at offset 0x1000 + 4*channel, e.g. trip the BSPD:
+//   sysbus WriteDoubleWord 0x400C4030 990        (A2 is channel 12)
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Peripherals.Bus;
 
@@ -75,11 +75,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         {
             hc0 = hs = r0 = gc = 0;
             inputs = new uint[32];
-            // VCU rev5 defaults: BSPD healthy, brake released
+            // VCU rev5 defaults: BSPD healthy
             inputs[12] = 0;   // A2  BSPD FAULT_HIGH, low = no fault
             inputs[15] = 990; // A6  BSPD Hall_OK_HIGH
             inputs[0] = 990;  // A7  BSPD BSE_OK_HIGH
-            inputs[1] = 130;  // A10 brake, START_BRAKE_PEDAL
         }
 
         private uint Input(long channel)
