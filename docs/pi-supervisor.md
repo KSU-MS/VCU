@@ -71,9 +71,11 @@ authority.
 
 **Checks.** A frame is accepted if it's 8 bytes, the CRC matches, the
 counter moved on by 1-3 (so up to two lost frames are fine; a repeat or a
-jump isn't), and the values are in range. Any bad frame, or no good one
-for `PI_COMMAND_TIMEOUT_MS` (30 ms), or the Pi clearing its request, drops
-to local control at once.
+jump isn't), and the values are in range. The first frame after 30 ms of
+silence starts the counter afresh (a restarted controller starts its own
+wherever), and the 500 ms below start again from it. Any bad frame, or
+no good one for `PI_COMMAND_TIMEOUT_MS` (30 ms), or the Pi clearing its
+request, drops to local control at once.
 
 **Torque.** In control, the VCU commands `min(pedal torque after traction
 control, ceiling)`. Then the power and torque limits as always.
@@ -83,7 +85,8 @@ control, ceiling)`. Then the power and torque limits as always.
 rather than stepping.
 
 **Handover.** Back to the Pi only after `PI_HEALTHY_MS` (500 ms) of good
-frames asking for control, and the driver off the throttle.
+frames asking for control, and the driver off the throttle. After any
+fallback, a bad frame or a silence alike.
 
 **Status**, `vcu_pi_status` (0x0CD), 100 Hz: who has control, why it's
 local (silent, not requested, bad checksum/counter/value, settling,

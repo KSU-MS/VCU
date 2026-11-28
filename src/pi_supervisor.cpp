@@ -46,11 +46,18 @@ void PiSupervisor::on_frame(const uint8_t *d, uint8_t len, uint32_t now_ms) {
   if (pi_frame::crc8(CAN_ID_PI_TORQUE_COMMAND, d, 7) != d[7])
     return reject(PI_BAD_CHECKSUM);
 
+  // The first frame after a silence (or ever) starts afresh: the counter
+  // has nothing to follow on from (a restarted controller starts its own
+  // wherever), and control has to be earned again from here
+  const bool after_silence =
+      !heard || now_ms - last_valid_ms > PI_COMMAND_TIMEOUT_MS;
+
   // Up to two frames lost is fine; the same counter again (stuck, or a
   // repeat) or a jump isn't. Either way the next one is judged from here
   const uint8_t counter = d[6] & 0x0F;
   const uint8_t ahead = uint8_t((counter - last_counter) & 0x0F);
-  const bool counter_ok = !have_counter || (ahead >= 1 && ahead <= 3);
+  const bool counter_ok =
+      !have_counter || after_silence || (ahead >= 1 && ahead <= 3);
   have_counter = true;
   last_counter = counter;
 
@@ -61,6 +68,8 @@ void PiSupervisor::on_frame(const uint8_t *d, uint8_t len, uint32_t now_ms) {
   if (!counter_ok)
     return reject(PI_BAD_COUNTER);
 
+  if (after_silence)
+    healthy_run = false;
   heard = true;
   last_valid_ms = now_ms;
   pi_ceiling = raw * 0.1;

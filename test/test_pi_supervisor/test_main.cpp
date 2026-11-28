@@ -374,3 +374,50 @@ TEST_CASE("frames with the Pi's ID on another bus are ignored") {
   CHECK(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
   CHECK(car.vcu.pi.get_reason() == PiSupervisor::PI_SILENT);
 }
+
+TEST_CASE("after going quiet the Pi has to earn control back too") {
+  Car car;
+  FakePi pi;
+  pi_in_control(car, pi);
+  pi.talking = false;
+  pi.run(car, 200);
+  REQUIRE(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
+  CHECK(car.vcu.pi.get_reason() == PiSupervisor::PI_SILENT);
+
+  // Back, with the driver off the throttle: settling for PI_HEALTHY_MS
+  // first, as after any other fallback, not straight back in control
+  pi.talking = true;
+  pi.run(car, 50);
+  CHECK(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
+  CHECK(car.vcu.pi.get_reason() == PiSupervisor::PI_SETTLING);
+  pi.run(car, PI_HEALTHY_MS);
+  CHECK(car.vcu.pi.get_mode() == PiSupervisor::PI_CONTROL);
+}
+
+TEST_CASE("a restarted controller's counter starts afresh after a silence") {
+  // A new process starts its counter wherever it likes (0, typically).
+  // After a silence the counter has nothing to follow on from, so the
+  // first frame sets it, rather than counting as a bad frame
+  Car car;
+  FakePi pi;
+  pi_in_control(car, pi);
+  pi.talking = false;
+  pi.run(car, 200);
+  const int rejected = pi_status().rejected;
+
+  pi.counter = uint8_t(pi.counter + 8); // anything but the next one
+  pi.talking = true;
+  pi.run(car, PI_HEALTHY_MS + 100);
+  CHECK(pi_status().rejected == rejected);
+  CHECK(car.vcu.pi.get_mode() == PiSupervisor::PI_CONTROL);
+}
+
+TEST_CASE("without a silence, a counter that jumps is still a bad frame") {
+  Car car;
+  FakePi pi;
+  pi_in_control(car, pi);
+  pi.counter = uint8_t(pi.counter + 8);
+  pi.run(car, 20);
+  CHECK(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
+  CHECK(pi_status().rejected == 1);
+}
