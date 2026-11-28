@@ -27,7 +27,7 @@ pytestmark = [
 
 # vcu_pi_status reasons (PiSupervisor::reason)
 SILENT, BAD_CHECKSUM = 1, 3
-PI_RAMP_NM_PER_S = 1000  # PI_FALLBACK_RAMP_NM_PER_S
+PI_RAMP_NM_PER_S = 1000  # MAX_TORQUE_LIMIT_NM / PI_FALLBACK_RAMP_MS
 
 
 def test_crc_matches_the_firmware():

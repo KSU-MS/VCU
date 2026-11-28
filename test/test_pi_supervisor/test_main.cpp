@@ -184,7 +184,7 @@ TEST_CASE("the Pi going quiet hands control back within 30 ms, the torque "
   CHECK(local_after > 0);
   CHECK(local_after <= PI_COMMAND_TIMEOUT_MS + 10);
   // No step bigger than the ramp allows between two 200 Hz commands
-  CHECK(worst_step <= PI_FALLBACK_RAMP_NM_PER_S * 0.005 + 1);
+  CHECK(worst_step <= MAX_TORQUE_LIMIT_NM * 5.0 / PI_FALLBACK_RAMP_MS + 1);
   CHECK(last == doctest::Approx(MAX_TORQUE_LIMIT_NM).epsilon(0.01));
   CHECK(pi_status().reason == PiSupervisor::PI_SILENT);
 }
@@ -307,35 +307,38 @@ TEST_CASE("after a fallback the Pi has to earn control back") {
 }
 
 TEST_CASE("[EV.3.1.3] nothing the Pi sends can raise the torque above the driver's "
-          "request (x3000 ms of random frames)") {
+          "request (6000 ms of random frames)") {
   Car car;
   FakePi pi;
   pi_in_control(car, pi);
   std::mt19937 rng(7);
   std::uniform_int_distribution<int> byte(0, 255);
   std::uniform_real_distribution<double> u(0, 1);
-  int checked = 0;
+  int checked = 0, in_control = 0;
   double throttle = 0, before = 0;
   uint32_t changed_ms = 0;
-  for (uint32_t ms = 0; ms < 3000; ms++) {
+  for (uint32_t ms = 0; ms < 6000; ms++) {
     if (ms % 200 == 0) {
       before = throttle;
-      throttle = u(rng) < 0.2 ? 0 : u(rng);
+      throttle = u(rng) < 0.3 ? 0 : u(rng);
       changed_ms = ms;
       car.set_throttle(throttle);
     }
-    const double r = u(rng);
-    if (r < 0.08) {
-      pi.ceiling_nm = u(rng) * 300;
-      pi.engage = u(rng) < 0.9;
-      pi.send(car); // a good frame, any ceiling (over the limit: rejected)
-    } else if (r < 0.1) {
-      uint8_t d[8];
-      for (auto &b : d)
-        b = uint8_t(byte(rng));
-      car.pi_frame(d, uint8_t(byte(rng) % 9)); // rubbish
+    // The Pi at 100 Hz with any ceiling (now and then over the limit, so
+    // rejected), now and then a frame of rubbish instead
+    if (ms % 10 == 0) {
+      pi.ceiling_nm = u(rng) < 0.01 ? 300 : u(rng) * MAX_TORQUE_LIMIT_NM;
+      if (u(rng) < 0.02) {
+        uint8_t d[8];
+        for (auto &b : d)
+          b = uint8_t(byte(rng));
+        car.pi_frame(d, uint8_t(byte(rng) % 9));
+      } else {
+        pi.send(car);
+      }
     }
     car.run_for(1);
+    in_control += car.vcu.pi.get_mode() == PiSupervisor::PI_CONTROL;
     // What the driver asked for, either side of a throttle change (the
     // command is sent at 200 Hz, so it can be one behind)
     const double asked =
@@ -344,7 +347,10 @@ TEST_CASE("[EV.3.1.3] nothing the Pi sends can raise the torque above the driver
     CHECK(commanded_torque(car) <= asked + 0.5);
     checked++;
   }
-  CHECK(checked == 3000);
+  CHECK(checked == 6000);
+  // ...with the Pi in control for much of it, or it tests nothing
+  MESSAGE("in control for " << in_control << " ms");
+  CHECK(in_control > 500);
 }
 
 TEST_CASE("the status frame goes out on the DAQ bus at 100 Hz") {
@@ -420,4 +426,17 @@ TEST_CASE("without a silence, a counter that jumps is still a bad frame") {
   pi.run(car, 20);
   CHECK(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
   CHECK(pi_status().rejected == 1);
+}
+
+TEST_CASE("on a car without hub motors, per-motor torques are a bad frame") {
+  Car car;
+  FakePi pi;
+  pi_in_control(car, pi);
+  const double nm[pi_frame::MOTORS] = {0, 0, 0, 0};
+  uint8_t d[8];
+  pi_frame::encode_motors(d, nm, true, 0);
+  car.pi_motor_frame(d);
+  car.run_for(1);
+  CHECK(car.vcu.pi.get_mode() == PiSupervisor::LOCAL_CONTROL);
+  CHECK(car.vcu.pi.get_reason() == PiSupervisor::PI_BAD_VALUE);
 }

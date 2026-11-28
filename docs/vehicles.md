@@ -158,8 +158,9 @@ it can't reduce and winds its torque down to the floor.
 
 1. **`kmslap mcap --torque-mode load`**, for a log in the VCU's own split
    (kmslap's mcap is hard-wired to its QP).
-2. **The Pi's per-motor torques** (`pi_motor_torque_command`, 0x11), on the
-   same checks as `pi_torque_command`.
+2. **Regen from the Pi's per-motor torques.** They're drive only now
+   (docs/pi-supervisor.md): negative ones would need regen's limits
+   (EV.3.3.3's 5 km/h, the BMS's charge limit, 600 V) on each.
 3. **AMK KW26:** the enable handshake, torque by saturating the speed loop,
    setpoints at least every 10 ms.
 4. **Regen on rwd_emrax** (the hub cars have it, docs/regen.md): the

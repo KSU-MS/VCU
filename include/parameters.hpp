@@ -79,9 +79,10 @@
 #define PI_COMMAND_TIMEOUT_MS 30
 // Clean frames for this long before the Pi gets control (back)
 #define PI_HEALTHY_MS 500
-// Leaving the Pi's control mid-throttle, the torque climbs back this fast
-// from its last ceiling: 0 to full in about a quarter of a second
-#define PI_FALLBACK_RAMP_NM_PER_S 1000
+// Leaving the Pi's control mid-throttle, the torque climbs back from its
+// last ceiling at full (the drivetrain's max_request) in this long: 1000
+// N m/s on rwd_emrax's 240 N m, any car in about a quarter of a second
+#define PI_FALLBACK_RAMP_MS 240
 
 //
 //// Hardcoded pedal values

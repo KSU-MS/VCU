@@ -185,6 +185,8 @@ struct Car : ResetFirst {
   // A frame from the Pi on the DAQ bus, as is (pi_frame::encode makes a
   // good one)
   void pi_frame(const uint8_t *data, uint8_t len = 8);
+  // ...and its per-motor torques (pi_frame::encode_motors)
+  void pi_motor_frame(const uint8_t *data, uint8_t len = 8);
   void set_parameter(uint8_t target, uint32_t value);
 
   // Everything the rest of the car needs to see for the VCU to let TS go live

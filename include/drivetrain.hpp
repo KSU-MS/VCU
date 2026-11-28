@@ -82,6 +82,9 @@ public:
 
   // Full pedal, in the drivetrain's units (above)
   double max_request();
+  // ...at its most: every motor's torque limit, standing still. What a
+  // request can never be over, whatever the inverters say now
+  double full_scale() const;
   // Full regen, the same way: what the regen-capable motors can take back
   // at the wheels (positive; 0 on rwd_emrax)
   double max_regen_request();
@@ -91,6 +94,17 @@ public:
   // under braking, then held to the BMS's charge limit and under 600 V, and
   // backed off on any wheel slipping. now_ms: for the slip filter
   void command(double request, uint32_t now_ms);
+  // The hub cars, the Pi in control with per-motor torques
+  // (pi_supervisor.hpp): pi_motor_nm[i] for drive i, at its motor's shaft.
+  // Drive only (negative is 0), each held to what its motor can give at its
+  // speed, and all of them together at the wheels to max_total (the
+  // driver's request, EV.3.1.3); then the power limit as for command()
+  void command_motors(const double *pi_motor_nm, double max_total,
+                      uint32_t now_ms);
+  // What the last command put on all the wheels together, N m (hub cars)
+  double total_wheel_torque() const;
+  // ...and on drive i's motor
+  double motor_torque(size_t i) const { return motor_nm[i]; }
   // For the split by axle load: speed (m/s) and acceleration (m/s^2)
   void set_motion(double vx, double ax);
   void set_split(torque_split::Mode mode, double front_bias);
@@ -117,6 +131,9 @@ private:
   // What drive i can put on its wheel(s) now: its torque limit, or its
   // motor's torque curve at its speed if that's less
   double wheel_cap(size_t i);
+  // The drive torques in motor_nm and wheel out to the inverters, scaled
+  // back alike to the power limit
+  void send_drive(uint32_t now_ms);
 
   Inverter *inverters[MAX_DRIVES];
   const vehicle::Drive *drives;

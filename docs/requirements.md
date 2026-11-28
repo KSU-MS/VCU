@@ -108,11 +108,16 @@ VCU: `Pedals::PEDAL_RELEASED_TRAVEL` = 0.05. **met**
 p.92. An algorithm or ECU that can adjust the requested wheel torque may
 only decrease the total the driver requested, never increase it.
 
-VCU: three things adjust it, and each only ever takes away:
+VCU: four things adjust it, and each only ever takes away from the total:
 - traction control returns at most the driver's torque, whatever its
   controller says (`TractionControl::step`, tested on random inputs);
 - the Pi's torque ceiling is a minimum with it (`PiSupervisor::step`,
   tested on random and garbage frames);
+- the Pi's per-motor torques (hub cars) are held, all together at the
+  wheels, to the driver's torque after traction control, every motor
+  scaled back alike (`Drivetrain::command_motors`, test/4wd_dti/
+  test_pi_motors). The Pi can move torque between the wheels, but the
+  total is never more than the driver asked for;
 - on cars with more than one motor, the split's total wheel torque is at
   most the ask (`torque_split::split`).
 

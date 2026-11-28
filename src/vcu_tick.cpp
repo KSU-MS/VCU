@@ -20,6 +20,8 @@ void VCU::begin() {
 
   drivetrain->set_power_limit_kw(POWER_LIMIT_KW);
   pedals->set_regen_travel(vehicle::THIS.regen_brake_travel);
+  // The most a Pi ceiling can be: full pedal, standing still
+  pi.set_full_scale(drivetrain->full_scale());
   drivetrain->set_split(TORQUE_SPLIT_BY_LOAD ? torque_split::Mode::LOAD
                                              : torque_split::Mode::FIXED,
                         TORQUE_SPLIT_FRONT_BIAS);
@@ -82,12 +84,19 @@ void VCU::tick(uint32_t now) {
 
   // Then the Pi's ceiling, if it's in control: it can only take more away.
   // Both only ever limit drive torque; regen is the brake pedal's
-  torque_nm = pi.step(now, traction.step(now, driver_nm), !(driver_nm > 0));
+  // With per-motor torques (hub cars) the Pi's torques go out instead of
+  // the split of torque_nm, held to local_nm all together
+  local_nm = traction.step(now, driver_nm);
+  torque_nm = pi.step(now, local_nm, !(driver_nm > 0),
+                      drivetrain->max_request());
   if (regen_share > 0)
     torque_nm = -regen_share * drivetrain->max_regen_request();
 
-  if (timer_100hz.check(now))
+  if (timer_100hz.check(now)) {
     send_pi_status_message();
+    if (drivetrain->count() > 1)
+      send_motor_torque_message();
+  }
 
   if (timer_1s.check(now)) {
     send_firmware_status_message();
@@ -226,8 +235,19 @@ void VCU::tick(uint32_t now) {
   case READY_TO_DRIVE:
     if (ts_safe()) {
       drivetrain->regulate_power(now);
-      if (timer_200hz.check(now))
-        drivetrain->command(torque_nm, now);
+      if (timer_200hz.check(now)) {
+        if (pi.per_motor() && !(regen_share > 0) && drivetrain->count() > 1) {
+          // The Pi's torque for each drive, by its position
+          double motor[Drivetrain::MAX_DRIVES] = {};
+          for (size_t i = 0; i < drivetrain->count(); i++)
+            motor[i] = pi.motor_nm(size_t(drivetrain->drive(i).position));
+          drivetrain->command_motors(motor, local_nm, now);
+          torque_nm = drivetrain->total_wheel_torque();
+          pi.set_delivered(torque_nm);
+        } else {
+          drivetrain->command(torque_nm, now);
+        }
+      }
 
       if (timer_10hz_2.check(now)) {
         drivetrain->set_current_limits(INVERTER_CHARGE_LIMIT,

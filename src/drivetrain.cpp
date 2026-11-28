@@ -240,6 +240,15 @@ double Drivetrain::max_request() {
   return total;
 }
 
+double Drivetrain::full_scale() const {
+  if (n == 1)
+    return torque_limit_for(0);
+  double total = 0;
+  for (size_t i = 0; i < n; i++)
+    total += torque_limit_for(i) * drives[i].gear_ratio * drives[i].gear_eff;
+  return total;
+}
+
 double Drivetrain::max_regen_request() {
   double total = 0;
   for (size_t i = 0; i < n; i++)
@@ -273,16 +282,52 @@ void Drivetrain::command(double request, uint32_t now_ms) {
     last_command_ms = now_ms;
     return;
   }
+  // Wheel torque back to the motor's
+  for (size_t i = 0; i < n; i++)
+    motor_nm[i] = wheel[i] / (drives[i].gear_ratio * drives[i].gear_eff);
+  send_drive(now_ms);
+}
+
+void Drivetrain::command_motors(const double *pi_motor_nm, double max_total,
+                                uint32_t now_ms) {
+  // Each motor: none negative (drive only), none over what it can give at
+  // its speed
+  double total = 0;
+  for (size_t i = 0; i < n; i++) {
+    const double ratio = drives[i].gear_ratio * drives[i].gear_eff;
+    const double cap = wheel_cap(i) / ratio;
+    const double m = pi_motor_nm[i];
+    motor_nm[i] = !(m > 0) ? 0 : (m > cap ? cap : m);
+    wheel[i] = motor_nm[i] * ratio;
+    total += wheel[i];
+  }
+  // EV.3.1.3: all of them together no more than the driver asks for, every
+  // motor scaled alike so the Pi's split stands
+  const double scale =
+      !(max_total > 0) ? 0 : (total > max_total ? max_total / total : 1);
+  for (size_t i = 0; i < n; i++) {
+    motor_nm[i] *= scale;
+    wheel[i] *= scale;
+  }
+  send_drive(now_ms);
+}
+
+double Drivetrain::total_wheel_torque() const {
+  double total = 0;
+  for (size_t i = 0; i < n; i++)
+    total += wheel[i];
+  return total;
+}
+
+void Drivetrain::send_drive(uint32_t now_ms) {
   // Not regenerating: the slip control starts afresh next time
   for (size_t i = 0; i < n; i++)
     slip_keep[i] = 1;
   last_command_ms = now_ms;
 
-  // Wheel torque back to the motor's, and the power it all takes at the
-  // motors' speeds
+  // The power it all takes at the motors' speeds
   double mech_w = 0;
   for (size_t i = 0; i < n; i++) {
-    motor_nm[i] = wheel[i] / (drives[i].gear_ratio * drives[i].gear_eff);
     const double omega =
         std::fabs(double(inverters[i]->get_motor_rpm())) * RAD_S_PER_RPM;
     mech_w += motor_nm[i] > 0 ? motor_nm[i] * omega : 0;

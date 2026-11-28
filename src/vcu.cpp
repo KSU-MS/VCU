@@ -370,6 +370,8 @@ void VCU::update_daq_can(uint32_t now) {
       updater->on_frame(msg_in, now);
     else if (msg_in.id == CAN_ID_PI_TORQUE_COMMAND)
       pi.on_frame(msg_in.buf.byte, msg_in.length, now);
+    else if (msg_in.id == CAN_ID_PI_MOTOR_TORQUE_COMMAND)
+      pi.on_motor_frame(msg_in.buf.byte, msg_in.length, now, hub_positions());
     else
       update_vehicle_sensors(msg_in);
   }
@@ -568,6 +570,39 @@ void VCU::send_pi_status_message() {
 
   can_message out_msg;
   out_msg.id = CAN_ID_VCU_PI_STATUS;
+  out_msg.length = pack_message(dbc, out_msg.id, &out_msg.buf.val);
+
+  daq_can->send_controller_message(out_msg);
+}
+
+uint8_t VCU::hub_positions() const {
+  uint8_t positions = 0;
+  for (size_t i = 0; i < drivetrain->count(); i++) {
+    const auto p = size_t(drivetrain->drive(i).position);
+    if (p < pi_frame::MOTORS)
+      positions |= uint8_t(1u << p);
+  }
+  return positions;
+}
+
+void VCU::send_motor_torque_message() {
+  // The DBC's encoders zero anything out of range, so keep it in range
+  auto nm = [](double v) {
+    return !(v == v) ? 0 : v < -327.68 ? -327.68 : (v > 327.67 ? 327.67 : v);
+  };
+  double motor[pi_frame::MOTORS] = {};
+  for (size_t i = 0; i < drivetrain->count(); i++) {
+    const auto p = size_t(drivetrain->drive(i).position);
+    if (p < pi_frame::MOTORS)
+      motor[p] = drivetrain->motor_torque(i);
+  }
+  encode_can_0x0ce_vcu_motor_torque_fl(dbc, nm(motor[0]));
+  encode_can_0x0ce_vcu_motor_torque_fr(dbc, nm(motor[1]));
+  encode_can_0x0ce_vcu_motor_torque_rl(dbc, nm(motor[2]));
+  encode_can_0x0ce_vcu_motor_torque_rr(dbc, nm(motor[3]));
+
+  can_message out_msg;
+  out_msg.id = CAN_ID_VCU_MOTOR_TORQUE_COMMANDS;
   out_msg.length = pack_message(dbc, out_msg.id, &out_msg.buf.val);
 
   daq_can->send_controller_message(out_msg);
