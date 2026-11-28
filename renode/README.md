@@ -23,18 +23,19 @@ CI runs it on every PR (the `renode-ota` job).
 
 ## Speed
 
-The firmware runs about 5x faster than real time. It used to run ~8x
-slower: profiling (sampling the PC from the monitor) showed 98% of the time
-in the ADS1018 driver's `delayMicroseconds(500)` per channel, spinning on
-the DWT cycle counter, one slow peripheral access per iteration. Now a
-tight poll of the cycle counter fast-forwards virtual time 20 us per read
-(`CortexM7_DWT.cs`), the flash's busy bit does the same, and
-`emulation SetAdvanceImmediately true` stops that skipped time being paced
-to the host clock. Delays come out at most 20 us long.
+The firmware runs about 5x slower than real time. Its loop never waits
+(the ADS1018 driver, `include/ads1018.hpp`, used to spend ~2 ms of every
+loop in `delayMicroseconds(500)` a channel and doesn't any more), so every
+instruction is emulated, and every peripheral access is slow. Models are
+C#, not Python peripherals, for that: `IMXRT_ADC_VCU.cs` replaced a Python
+ADC model that `analogRead()`, four times a loop, made ~40% of the time.
 
-(On the real board that driver blocks ~2 ms of every loop: worth a look.
-It also makes the "200 Hz" torque command ~175 Hz, as `Periodic` reschedules
-from when it fires.)
+Busy waits are still fast-forwarded: a tight poll of the cycle counter
+skips virtual time 20 us per read (`CortexM7_DWT.cs`), the flash's busy bit
+does the same, and `emulation SetAdvanceImmediately true` stops that
+skipped time being paced to the host clock. Delays come out at most 20 us
+long. The tests take as long as they did with the old driver (~9 minutes
+for all of them): they wait on CAN and on the fake car's host clock.
 
 What's still slow is CAN from the host: each frame handed into the running
 machine costs ~8 ms of wall time inside Renode's time synchronisation,
@@ -111,9 +112,9 @@ so nothing should read it, but nothing checks that either).
 | `NXP_FlexCAN_RxIdFix.cs` | Renode's FlexCAN with two receive fixes | see below |
 | `TeensyFlexSPI.cs` | FlexSPI IP commands against flash, as a W25Q64JV: NOR rules, datasheet busy times, write enable | the bootloader's and the Teensy core's flash routines: OTA downloads, boot state |
 | `CortexM7_DWT.cs` | DWT cycle counter from executed instructions, fast-forwarding busy waits | Renode has no DWT; `delayMicroseconds()` spins on it forever |
-| `ADS1018.cs` | the pedal/steering ADC on LPSPI4 | nothing was attached to the SPI bus |
+| `ADS1018.cs` | the pedal/steering ADC on LPSPI4, with the chip's conversion time: a frame too soon is an error, which `test_pedals_hil.py` fails on | nothing was attached to the SPI bus |
 | `IMXRT_RTWDOG.cs` | the RTWDOG (WDOG3): unlock, refresh, write-once config, LPO timeout resets the machine; the SRC's reset cause bit | the 1064 platform has it as a stub that never fires |
-| `imxrt_adc.py` | ADC1 for `analogRead()` | Renode's `IMXRT_ADC` crashes on channels > 7 (see below) |
+| `IMXRT_ADC_VCU.cs` | ADC1 for `analogRead()` | Renode's `IMXRT_ADC` crashes on channels > 7 (see below) |
 | `imxrt_analog.py` | CCM_ANALOG PLLs that remember writes and report lock | the stock flipflop stub can't satisfy `usb_pll_start` |
 | `test_ota_e2e.py` | the A -> B update test (pytest, via `tools/run_e2e.sh renode`) | |
 | `test_pedals_hil.py`, `board.py`, `fakecar.py`, `bench.py` | the pedal rules through the real firmware | see above |
@@ -144,5 +145,5 @@ sysbus WriteDoubleWord 0x400C5004 900   # brake on A10 (ADC1 channel 1)
 - `IMXRT_ADC.TriggerConversion` writes `cdata[channel]`, but `cdata` has one
   entry per hardware trigger (8), not per channel (16), so conversions on
   channels 8-15 throw and take Renode down. Worked around with
-  `imxrt_adc.py`.
+  `IMXRT_ADC_VCU.cs`.
 - No Cortex-M DWT model. Worked around with `CortexM7_DWT.cs`.

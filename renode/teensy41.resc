@@ -23,9 +23,10 @@ sysbus Unregister sysbus.analog01
 machine PyDevFromFile $ORIGIN/imxrt_analog.py 0x400D8000 0x30 True "analog_pll"
 
 # ADC1 (analogRead): Renode's IMXRT_ADC crashes on channels > 7, see
-# imxrt_adc.py
+# IMXRT_ADC_VCU.cs
 sysbus Unregister sysbus.adc1
-machine PyDevFromFile $ORIGIN/imxrt_adc.py 0x400C4000 0x4000 True "adc1_vcu"
+include $ORIGIN/IMXRT_ADC_VCU.cs
+machine LoadPlatformDescriptionFromString "adc1_vcu: Miscellaneous.IMXRT_ADC_VCU @ sysbus 0x400C4000"
 
 # Don't hold virtual time back to the host clock when the CPU isn't doing
 # anything useful: busy waits are fast-forwarded (CortexM7_DWT.cs, and the
@@ -50,7 +51,7 @@ machine LoadPlatformDescriptionFromString "dwt: Miscellaneous.CortexM7_DWT @ sys
 
 # The ADS1018 pedal/steering ADC on LPSPI4, compiled from source by Renode
 include $ORIGIN/ADS1018.cs
-machine LoadPlatformDescriptionFromString "ads1018: SPI.ADS1018 @ lpspi4 0"
+machine LoadPlatformDescriptionFromString "ads1018: SPI.ADS1018 @ lpspi4 0 { dwt: dwt }"
 
 # FlexSPI controllers that run the Teensy core's flash erase/program
 # commands against the flash memory (so OTA staging and flash_move work),

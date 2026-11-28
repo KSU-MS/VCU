@@ -180,3 +180,16 @@ def test_a_silent_board_stops_the_torque(bench, board_name):
         setattr(bench.car, f"{board_name}_talking", True)
         bench.pedals()
     drive_to_rtd(bench)
+
+
+#
+# The ADS1018 driver
+
+def test_the_adc_is_never_read_too_soon(bench):
+    """The driver (include/ads1018.hpp) doesn't wait on the ADS1018, so
+    it's on the driver to leave each conversion time to finish. The model
+    (ADS1018.cs) logs every frame the real chip would have answered with an
+    old result, or ignored, over this whole module's run"""
+    bench.wait_commands(20)
+    early = [l for l in bench.renode.log.read_text().splitlines() if "ADS1018 would" in l]
+    assert not early, "frames too soon for the ADS1018:\n" + "\n".join(early[:20])

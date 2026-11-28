@@ -3,6 +3,15 @@
 void setup() {
   consol.logln("Booting...");
 
+  // The ADS1018, with a value on every channel before the first tick: ~1 ms
+  pinMode(ADC_CS, OUTPUT);
+  digitalWrite(ADC_CS, HIGH);
+  SPI.begin();
+  ads.start(ARM_DWT_CYCCNT);
+  while (!ads.ready()) {
+    ads.poll(ARM_DWT_CYCCNT);
+  }
+
   vcu.attach_updater(&updater);
   vcu.begin();
 
@@ -14,13 +23,12 @@ void loop() {
   //// ADC Stage
   // This is the only part of the loop that touches real hardware, everything
   // after it lives in VCU::tick so it can be run in the simulator
-  apps1.update();
-  apps2.update();
+  ads.poll(ARM_DWT_CYCCNT);
   bse.update();
-  steering_angle.update();
-  vcu.pedals->update_travel(apps1.value.in, apps2.value.in, bse.value.in,
+  vcu.pedals->update_travel(ads.value(ADC_ACCEL_1_CHANNEL),
+                            ads.value(ADC_ACCEL_2_CHANNEL), bse.value.in,
                             millis());
-  vcu.pedals->update_steering(steering_angle.value.in);
+  vcu.pedals->update_steering(ads.value(ADC_STEERING_CHANNEL));
 
   vsense_bspd.update();
   vsense_bspd_bse.update();

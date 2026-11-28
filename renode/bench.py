@@ -8,7 +8,7 @@ from harness import Renode
 
 COMMAND_PERIOD_MS = 5
 MAX_TORQUE_NM = 240
-A10_INPUT = 0x400C4000 + 0x1000 + 4 * 1  # imxrt_adc.py, A10 is ADC1 channel 1
+A10_INPUT = 0x400C4000 + 0x1000 + 4 * 1  # IMXRT_ADC_VCU.cs, A10 is ADC1 channel 1
 # Generous: the emulated VCU's speed relative to the host varies
 WALL_TIMEOUT = 180
 

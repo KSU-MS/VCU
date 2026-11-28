@@ -100,7 +100,7 @@
 #define MIN_APPS_PEDAL 100
 
 // ADS1018 counts, 1 mV each at the +-2.048 V range the APPS channels use
-// (adc_new.hpp): a short to the sensor supply reads full scale, 2047. The
+// (ads1018.hpp): a short to the sensor supply reads full scale, 2047. The
 // fault thresholds are ~10% of the travel above full press.
 #define START_ACCELERATOR_PEDAL_1 670
 #define END_ACCELERATOR_PEDAL_1 1100

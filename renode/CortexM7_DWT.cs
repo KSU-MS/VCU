@@ -25,6 +25,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public long Size => 0x1000;
 
+        // Emulated time to the instruction, for other models (ADS1018.cs):
+        // Renode's machine time only moves on at the end of each quantum.
+        // Read without the busy-wait fast-forward
+        public ulong ElapsedMicroseconds =>
+            (cpu.ExecutedInstructions * cyclesPerInstruction + totalSkippedCycles) / CpuMhz;
+
         public uint ReadDoubleWord(long offset)
         {
             switch(offset)
@@ -61,8 +67,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         // A delay loop polls CYCCNT every few instructions until it passes a
         // target. Emulating that costs one slow peripheral access per
-        // iteration (nearly all of the VCU's time: the ADS1018 driver waits
-        // 4 x 500 us per loop). So when CYCCNT is read again within a few
+        // iteration (the old ADS1018 driver waited 500 us a channel, nearly all
+        // of the VCU's time). So when CYCCNT is read again within a few
         // instructions, jump the CPU ahead SkipMicroseconds instead: the loop
         // ends at most that late, and timers stay consistent because it's
         // real virtual time. SkipTime doesn't count as executed
@@ -78,6 +84,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             cpu.SkipTime(TimeInterval.FromMicroseconds(SkipMicroseconds));
             skippedCycles += (uint)(SkipMicroseconds * CpuMhz);
+            totalSkippedCycles += SkipMicroseconds * CpuMhz;
         }
 
         private uint RawCycles()
@@ -96,6 +103,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private uint bias;
         private ulong lastRead;
         private uint skippedCycles;
+        private ulong totalSkippedCycles;
         private const ulong TightLoopInstructions = 32;
         private const ulong SkipMicroseconds = 20;
         private const ulong CpuMhz = 600;

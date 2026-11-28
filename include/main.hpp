@@ -11,6 +11,7 @@ can_obj_car_h_t kms_can;
 
 // Local
 #include "accumulator.hpp"
+#include "ads1018.hpp"
 #include "cascadia_pm100.hpp"
 #include "dti_hv500.hpp"
 #include "parameters.hpp"
@@ -19,6 +20,7 @@ can_obj_car_h_t kms_can;
 #include "vehicle.hpp"
 
 #include <Arduino.h>
+#include <SPI.h>
 
 // The loop timers now live in VCU (see Periodic in periodic.hpp)
 
@@ -33,9 +35,21 @@ canMan acc_can(TEENSY_CAN1, ACCUMULATOR_CAN_BAUD_RATE);
 canMan inv_can(TEENSY_CAN2, INVERTER_CAN_BAUD_RATE);
 canMan daq_can(TEENSY_CAN3, DAQ_CAN_BAUD_RATE);
 
-// Pots
-adc apps1(ads, ADC_CS, (uint8_t)ADC_ACCEL_1_CHANNEL);
-adc apps2(ads_tech, ADC_CS, (uint8_t)ADC_ACCEL_2_CHANNEL);
+// The ADS1018: both APPS and the steering angle (ads1018.hpp)
+uint16_t ads1018_frame(uint16_t config) {
+  // Mode 1, and at most 4 MHz (datasheet). 1 MHz: a frame is ~16 us
+  SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE1));
+  digitalWrite(ADC_CS, LOW);
+  uint16_t data = SPI.transfer16(config);
+  digitalWrite(ADC_CS, HIGH);
+  SPI.endTransaction();
+  return data;
+}
+const uint8_t ADS_CHANNELS[] = {ADC_ACCEL_1_CHANNEL, ADC_ACCEL_2_CHANNEL,
+                                ADC_STEERING_CHANNEL};
+// Timed on the cycle counter, 600 a microsecond (ads1018.hpp)
+Ads1018 ads(ads1018_frame, ADS_CHANNELS, sizeof ADS_CHANNELS,
+            F_CPU / 1000000);
 
 // Front brake pressure
 adc bse(avr, A10);
@@ -80,10 +94,6 @@ ota::Service updater(ota_board, ota_board.staging(), &daq_can);
 
 //
 //// Gizmos
-// Aditional ADC chanels
-adc steering_angle(ads, static_cast<uint8_t>(ADC_CS),
-                   static_cast<uint8_t>(ADC_STEERING_CHANNEL));
-
 // Voltage / Current sense lines
 adc vsense_bspd(avr, BSPD_SENSE);
 adc vsense_bspd_bse(avr, BSPD_BSE_SENSE);
